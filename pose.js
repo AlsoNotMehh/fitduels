@@ -30,10 +30,28 @@ async function create() {
 
 let lastTs = 0;
 
+// Tiny canvas for measuring how bright the camera picture is.
+const probe = document.createElement("canvas");
+probe.width = 32;
+probe.height = 24;
+const probeCtx = probe.getContext("2d", { willReadFrequently: true });
+
 window.fitPose = {
   init() {
     if (!loading) loading = create().then((l) => (landmarker = l));
     return loading;
+  },
+  // Average brightness of the picture, 0–255 (luma).
+  brightness(video) {
+    try {
+      probeCtx.drawImage(video, 0, 0, 32, 24);
+      const d = probeCtx.getImageData(0, 0, 32, 24).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      return sum / (d.length / 4);
+    } catch (e) {
+      return -1;
+    }
   },
   // 33 points × (x, y, z, visibility); x, y as a share of the picture.
   detect(video, timeMs) {
